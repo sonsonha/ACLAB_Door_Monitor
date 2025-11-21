@@ -1,120 +1,149 @@
-/* ===== Page background & centering ===== */
-body{
-  margin:0;
-  font-family:"Poppins",sans-serif;
-  color:#eef6ff;
-
-  min-height:100vh;
-  display:flex; align-items:center; justify-content:center;
-
-  /* background stays the same image */
-  background:url('/img/background.jpg') no-repeat center center fixed;
-  background-size:cover;
-  position:relative;
+/* Reset & base */
+:root{
+  --bg-1: #071428;
+  --card-1: rgba(17,30,54,0.6);
+  --accent-1: #0a3de6;
+  --accent-2: #5f66c4;
+  --glass: rgba(255,255,255,0.03);
+  --muted: #b6c7df;
+  --success: #2fe69b;
+  --danger: #ff6b6b;
 }
+
+*{box-sizing:border-box}
+html,body{height:100%; margin:0; font-family:'Poppins',system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial; color:#eaf3ff; background:var(--bg-1); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale}
+
+/* page background */
 body::before{
   content:"";
   position:fixed; inset:0;
-  background:linear-gradient(90deg, rgba(8,22,40,.62), rgba(8,22,40,.28));
+  background: linear-gradient(120deg, rgba(2,8,23,0.85), rgba(6,18,39,0.85)), url('/img/background.jpg') center/cover no-repeat;
   z-index:-1;
+  filter: saturate(.95) blur(0.5px);
 }
 
-/* ===== Main glass card (shorter) ===== */
+/* Center shell */
 .shell{
-  width:100%;
-  max-width:700px;
-  margin:16px;
-  padding:22px 22px;                 /* ↓ shorter */
-  border-radius:22px;
-  background:linear-gradient(90deg, rgba(17,30,54,.55), rgba(17,30,54,.35));
-  border:1px solid rgba(180,205,255,.22);
-  backdrop-filter:blur(10px);
-  box-shadow:0 14px 34px rgba(0,0,0,.26);
-  display:flex; flex-direction:column; gap:16px;
-}
-
-/* ===== Header / branding (gradient, not white) ===== */
-.topcard{
-  background:linear-gradient(90deg, #17345e, #245f9c);
-  border-radius:18px;
-  padding:20px;
-  box-shadow:0 6px 18px rgba(0,0,0,.18);
-  color:#e9f3ff;
-}
-.brand{
-  display:flex; flex-direction:column;
-  align-items:center; justify-content:center; gap:12px;
-}
-.brand-logo{
-  width:88px; height:88px; object-fit:contain;
-  border-radius:16px;
-  background:linear-gradient(90deg, #153054, #2a6bb1);  /* replaces white chip */
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
-}
-.brand-text{ line-height:1.1; text-align:center }
-.brand-kicker{
-  font-size:14px; letter-spacing:.18em; font-weight:900; text-transform:uppercase;
-  color:#cde3ff;
-  text-shadow:0 1px 0 rgba(0,0,0,.18);
-}
-.brand-title{
-  font-size:34px; font-weight:900; color:#ffffff;
-  text-shadow:0 2px 6px rgba(0,0,0,.25);
-}
-
-/* ===== Door button card (gradient, not white) ===== */
-.door-card{
-  background:linear-gradient(90deg, #0a3de6, #5f66c4);
+  max-width:1080px;
+  margin:28px auto;
+  padding:22px;
   border-radius:20px;
-  padding:22px 18px;
-  text-align:center;
-  box-shadow:0 12px 28px rgba(0,0,0,.18);
-  color:#eaf3ff;
-  display:flex; align-items:center; justify-content:center;
+  background: linear-gradient(90deg, rgba(17,30,54,0.55), rgba(17,30,54,0.35));
+  border: 1px solid rgba(180,205,255,0.06);
+  box-shadow: 0 18px 40px rgba(0,0,0,0.4);
+  display:flex; flex-direction:column; gap:18px;
 }
 
-/* Almost-square hero button — smoother & glossier */
-.door-btn{
+/* header */
+.topcard{ display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:14px; background: linear-gradient(90deg, #153054, #2a6bb1); }
+.brand{ display:flex; align-items:center; gap:14px }
+.brand-logo{ width:72px; height:72px; border-radius:12px; object-fit:contain; background:linear-gradient(90deg,#153054,#2a6bb1); padding:6px; box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06) }
+.brand-kicker{ font-size:12px; color:#cde3ff; font-weight:700; letter-spacing:0.12em; text-transform:uppercase }
+.brand-title{ font-size:22px; font-weight:800; color:#fff }
+
+/* main card layout */
+.door-card{ display:grid; grid-template-columns: 1fr 360px; gap:20px; align-items:center; padding:28px; border-radius:16px; background: linear-gradient(90deg, rgba(10,61,230,0.08), rgba(95,102,196,0.06)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.02) }
+@media (max-width:880px){ .door-card{ grid-template-columns: 1fr; padding:20px } }
+
+/* left content */
+.door-left { display:flex; flex-direction:column; gap:12px; min-height:160px }
+.status-pill{ display:inline-block; padding:6px 10px; border-radius:999px; background:rgba(255,255,255,0.04); color:var(--muted); font-size:13px; width:max-content }
+.hero-title{ margin:0; font-size:28px; font-weight:800 }
+.hero-sub{ margin:0; color:var(--muted) }
+
+/* actions */
+.actions{ margin-top:6px }
+.primary-btn{
+  display:inline-flex; align-items:center; gap:12px;
+  padding:14px 18px; border-radius:14px; border:0; cursor:pointer;
+  background: linear-gradient(90deg,var(--accent-1),var(--accent-2));
+  color:white; font-weight:800; font-size:15px;
+  box-shadow: 0 12px 30px rgba(10,61,230,0.18), inset 0 1px 0 rgba(255,255,255,0.06);
+  transition: transform .12s ease, box-shadow .15s ease;
+}
+.primary-btn:hover{ transform: translateY(-3px); box-shadow: 0 20px 46px rgba(10,61,230,0.24) }
+.primary-btn:active{ transform: translateY(0) scale(.995) }
+.primary-btn.wide{ width:100% }
+
+/* ghost button */
+.ghost-btn{
+  padding:12px 16px; border-radius:12px; background:transparent; color:var(--muted); border:1px solid rgba(255,255,255,0.06); cursor:pointer;
+}
+
+/* right illustration */
+.door-right{ display:flex; flex-direction:column; align-items:center; gap:12px; text-align:center }
+.door-illustration{ width:220px; height:220px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:86px; background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.00)); border:1px solid rgba(255,255,255,0.03) }
+.hint{ color:var(--muted); font-size:13px }
+
+/* footer */
+.footer{ display:flex; justify-content:space-between; color:var(--muted); font-size:13px; padding:6px 12px }
+
+/* modal */
+.modal{
+  position:fixed;
+  inset:0;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  z-index:120;
+
+  /* overlay gần kín: thay vì hơi trong suốt, làm nền tối đậm
+     để *không* thấy nội dung phía sau */
+  background: rgba(3,7,18,0.98); /* 98% opaque — gần như đặc */
+  padding:20px;
+}
+.modal[aria-hidden="false"]{ display:flex }
+
+.modal-card{
   width:100%;
-  max-width:520px;
-  height:clamp(170px, 40vw, 320px);  /* slightly shorter overall */
+  max-width:460px;
+  border-radius:12px;
+  padding:22px;
+  position:relative;
 
-  border:0; border-radius:28px;      /* smoother corners */
-  display:flex; align-items:center; justify-content:center; gap:14px;
-
-  font-size:22px; font-weight:800; letter-spacing:.2px;
-  color:#fff;
-
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,0)) top/100% 40% no-repeat,
-    linear-gradient(90deg, #0a3de6, #5f66c4); /* dark → light left→right */
-  box-shadow:
-    0 18px 40px rgba(28,118,236,.45),
-    inset 0 1px 0 rgba(255,255,255,.28);
-  cursor:pointer;
-  transition:transform .12s ease, box-shadow .2s ease, filter .2s ease;
-}
-.door-btn i{ font-size:32px }
-.door-btn:hover{
-  transform:translateY(-2px);
-  box-shadow:
-    0 22px 46px rgba(28,118,236,.55),
-    inset 0 1px 0 rgba(255,255,255,.32);
-  filter:saturate(1.05);
-}
-.door-btn:active{ transform:translateY(0) scale(.99) }
-.door-btn.pulsing{
-  filter:saturate(1.1) brightness(1.04);
-  box-shadow:
-    0 0 0 5px rgba(54,161,255,.22),
-    0 18px 40px rgba(28,118,236,.45);
+  /* nền tương phản, không trong suốt */
+  background: linear-gradient(180deg, #071428, #0a2038);
+  box-shadow: 0 28px 60px rgba(8,18,40,0.6);
+  border:1px solid rgba(255,255,255,0.03);
+  color:#eaf3ff;
 }
 
-/* ===== Mobile tweaks ===== */
+.modal-close{ position:absolute; right:12px; top:12px; background:transparent; border:0; color:var(--muted); font-size:20px; cursor:pointer }
+
+.modal-sub{ margin:6px 0 14px; color:var(--muted) }
+
+.field input{
+  width:100%; padding:12px 14px; border-radius:10px; border:1px solid rgba(255,255,255,0.06);
+  background: rgba(255,255,255,0.02); color:#fff; font-size:15px;
+  outline:none; transition: box-shadow .12s ease;
+}
+.field input:focus{ box-shadow: 0 6px 24px rgba(10,61,230,0.14) }
+
+/* modal actions */
+.modal-actions{ display:flex; gap:10px; margin-top:12px; justify-content:center }
+
+/* login message */
+.login-msg{ margin-top:12px; min-height:18px; text-align:center; color:#ffd7d7; font-size:14px; }
+
+/* small screen tweaks */
 @media (max-width:520px){
-  .shell{ padding:18px 16px; border-radius:20px }
-  .brand-logo{ width:76px; height:76px }
-  .brand-title{ font-size:28px }
-  .brand-kicker{ font-size:12px }
-  .door-btn{ font-size:20px }
+  .brand-logo{ width:56px; height:56px }
+  .hero-title{ font-size:20px }
+  .door-illustration{ width:160px; height:160px; font-size:56px }
+  .door-card{ padding:16px }
 }
+
+/* pulsing effect used by script (brief indication) */
+.door-btn.pulsing, .primary-btn.pulsing {
+  animation: pulseGlow 1s ease both;
+}
+@keyframes pulseGlow{
+  0% { box-shadow: 0 8px 22px rgba(10,61,230,0.22), inset 0 1px 0 rgba(255,255,255,0.08) }
+  50% { box-shadow: 0 0 56px rgba(54,161,255,0.18), inset 0 1px 0 rgba(255,255,255,0.08); transform:scale(1.01) }
+  100% { box-shadow: 0 8px 22px rgba(10,61,230,0.22) }
+}
+
+/* status color helpers */
+.status-pill.ok{ background: linear-gradient(90deg, rgba(47,230,155,0.12), rgba(47,230,155,0.06)); color:var(--success) }
+.status-pill.warn{ background: linear-gradient(90deg, rgba(255,179,77,0.08), rgba(255,179,77,0.04)); color:#ffd27a }
+.status-pill.off{ color:var(--muted); background: rgba(255,255,255,0.03) }

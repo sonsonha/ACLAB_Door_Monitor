@@ -1,65 +1,15 @@
 #include <task_handler.h>
-#include "door_button_task.h" 
+#include "door_button_task.h"
+#include "global.h"         // để dùng DOOR_PASSWORD
+#include <ArduinoJson.h>
+#include <AsyncTCP.h>      // nếu cần tùy build, không bắt buộc dùng trực tiếp
+// extern AsyncWebSocket ws; // nếu ws là biến toàn cục, đảm bảo khai báo extern ở header tương ứng
 
-// void handleWebSocketMessage(String message)
-// {
-//     Serial.println(message);
-//     StaticJsonDocument<256> doc;
-
-//     DeserializationError error = deserializeJson(doc, message);
-//     if (error)
-//     {
-//         Serial.println("Lỗi parse JSON!");
-//         return;
-//     }
-//     JsonObject value = doc["value"];
-//     if (doc["page"] == "device")
-//     {
-//         if (!value.containsKey("gpio") || !value.containsKey("status")) 
-//         {
-//             Serial.println("JSON thiếu thông tin gpio hoặc status");
-//             return;
-//         }
-
-//         int gpio = value["gpio"];
-//         String status = value["status"].as<String>();
-
-//         Serial.printf("Điều khiển GPIO %d → %s\n", gpio, status.c_str());
-//         pinMode(gpio, OUTPUT);
-//         if (status.equalsIgnoreCase("ON"))
-//         {
-//             digitalWrite(gpio, HIGH);
-//             Serial.printf("GPIO %d ON\n", gpio);
-//         }
-//         else if (status.equalsIgnoreCase("OFF"))
-//         {
-//             digitalWrite(gpio, LOW);
-//             Serial.printf("GPIO %d OFF\n", gpio);
-//         }
-//     }
-//     else if (doc["page"] == "setting")
-//     {
-//         String WIFI_SSID = doc["value"]["ssid"].as<String>();
-//         String WIFI_PASS = doc["value"]["password"].as<String>();
-//         String CORE_IOT_TOKEN = doc["value"]["token"].as<String>();
-//         String CORE_IOT_SERVER = doc["value"]["server"].as<String>();
-//         String CORE_IOT_PORT = doc["value"]["port"].as<String>();
-
-//         Serial.println("📥 Nhận cấu hình từ WebSocket:");
-//         Serial.println("SSID: " + WIFI_SSID);
-//         Serial.println("PASS: " + WIFI_PASS);
-//         Serial.println("TOKEN: " + CORE_IOT_TOKEN);
-//         Serial.println("SERVER: " + CORE_IOT_SERVER);
-//         Serial.println("PORT: " + CORE_IOT_PORT);
-
-//         // Gọi hàm lưu cấu hình
-//         Save_info_File(WIFI_SSID, WIFI_PASS, CORE_IOT_TOKEN, CORE_IOT_SERVER, CORE_IOT_PORT);
-
-//         // Phản hồi lại client (tùy chọn)
-//         String msg = "{\"status\":\"ok\",\"page\":\"setting_saved\"}";
-//         ws.textAll(msg);
-//     }
-// }
+// Rate-limit / brute-force protection (server-side simple)
+static int auth_fail_count = 0;
+static unsigned long auth_lock_until_ms = 0;
+static const int AUTH_FAIL_LIMIT = 5;            // số lần sai trước khi khóa
+static const unsigned long AUTH_LOCK_MS = 60UL * 1000UL; // khóa 60s
 
 void handleWebSocketMessage(String message)
 {
@@ -75,59 +25,57 @@ void handleWebSocketMessage(String message)
 
     JsonObject value = doc["value"];
 
-    if (doc["page"] == "door" && value["action"] == "open") {
-        door_request_pulse();         // 1s pulse + beep
+    // --------- 0) AUTH (password-only) ----------
+    if (doc["page"] == "auth")
+    {
+        // kiểm tra lockout
+        unsigned long now = millis();
+        if (auth_lock_until_ms != 0 && now < auth_lock_until_ms) {
+            // vẫn đang khóa
+            Serial.println("[Auth] Attempt while locked");
+            ws.textAll("{\"page\":\"auth\",\"status\":\"error\",\"reason\":\"locked\"}");
+            return;
+        }
+
+        // lấy mật khẩu từ payload (không in ra log)
+        String pw = value["password"].as<String>();
+
+        if (pw == String(DOOR_PASSWORD)) {
+            // success
+            Serial.println("[Auth] OK — queue door pulse");
+            auth_fail_count = 0;
+            auth_lock_until_ms = 0;
+
+            // Gọi non-blocking request để task door xử lý (không block WS)
+            door_request_pulse();
+
+            ws.textAll("{\"page\":\"auth\",\"status\":\"ok\"}");
+        } else {
+            // fail
+            auth_fail_count++;
+            Serial.printf("[Auth] FAIL (count=%d)\n", auth_fail_count);
+
+            if (auth_fail_count >= AUTH_FAIL_LIMIT) {
+                auth_lock_until_ms = now + AUTH_LOCK_MS;
+                Serial.printf("[Auth] Locking for %lu ms\n", AUTH_LOCK_MS);
+                ws.textAll("{\"page\":\"auth\",\"status\":\"error\",\"reason\":\"locked_due_to_failed_attempts\"}");
+            } else {
+                ws.textAll("{\"page\":\"auth\",\"status\":\"error\",\"reason\":\"wrong_password\"}");
+            }
+        }
         return;
     }
 
-    // ========= 1️⃣ Handle DOOR open request =========
+    // ========= 1️⃣ Handle DOOR open request (legacy or direct 'door' messages) =========
     if (doc["page"] == "door")
     {
         String action = value["action"] | "";
         if (action == "open")
         {
             Serial.println("🚪 Door open requested via WebSocket");
-            door_request_pulse();          // ✅ Trigger relay 46 ON→1s→OFF
+            door_request_pulse();          // ✅ Trigger relay 46 ON→1s→OFF (non-blocking request)
         }
         return;
     }
 
-    // ========= 2️⃣ Handle relay device (if still used) =========
-    else if (doc["page"] == "device")
-    {
-        if (!value.containsKey("gpio") || !value.containsKey("status"))
-        {
-            Serial.println("⚠️ JSON missing gpio/status");
-            return;
-        }
-
-        int gpio = value["gpio"];
-        String status = value["status"].as<String>();
-
-        Serial.printf("GPIO %d → %s\n", gpio, status.c_str());
-        pinMode(gpio, OUTPUT);
-        if (status.equalsIgnoreCase("ON"))  digitalWrite(gpio, HIGH);
-        else                                digitalWrite(gpio, LOW);
-    }
-
-    // ========= 3️⃣ Handle configuration settings =========
-    else if (doc["page"] == "setting")
-    {
-        String WIFI_SSID = value["ssid"].as<String>();
-        String WIFI_PASS = value["password"].as<String>();
-        String CORE_IOT_TOKEN = value["token"].as<String>();
-        String CORE_IOT_SERVER = value["server"].as<String>();
-        String CORE_IOT_PORT = value["port"].as<String>();
-
-        Serial.println("📥 Received configuration from WebSocket:");
-        Serial.println("SSID: " + WIFI_SSID);
-        Serial.println("PASS: " + WIFI_PASS);
-        Serial.println("TOKEN: " + CORE_IOT_TOKEN);
-        Serial.println("SERVER: " + CORE_IOT_SERVER);
-        Serial.println("PORT: " + CORE_IOT_PORT);
-
-        Save_info_File(WIFI_SSID, WIFI_PASS, CORE_IOT_TOKEN, CORE_IOT_SERVER, CORE_IOT_PORT);
-
-        ws.textAll("{\"status\":\"ok\",\"page\":\"setting_saved\"}");
-    }
 }

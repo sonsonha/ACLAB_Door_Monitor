@@ -4,8 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ACLAB Door</title>
-  <link rel="stylesheet" href="styles.css?v=door1">
+
+  <!-- Fonts & icons -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+  <link rel="stylesheet" href="styles.css?v=door1">
 </head>
 <body>
 
@@ -21,16 +25,52 @@
   </header>
 
   <section class="door-card">
-    <button id="openDoorBtn" class="door-btn" type="button">
-      <i class="fa-solid fa-door-open"></i>
-      <span>Open ACLAB's Door</span>
-    </button>
-    <!-- <div class="door-hint">The lock will release for 2 seconds.</div> -->
+    <div class="door-left">
+      <div class="status-pill" id="connStatus">Đang kết nối...</div>
+      <h1 class="hero-title">Chào mừng đến với ACLAB</h1>
+      <p class="hero-sub">Nhập mật khẩu để mở cửa</p>
+
+      <div class="actions">
+        <button id="showLogin" class="primary-btn">
+          <i class="fa-solid fa-lock-open"></i>
+          <span>Mở cửa bằng mật khẩu</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="door-right">
+      <div class="door-illustration" aria-hidden="true">
+        <i class="fa-solid fa-door-closed"></i>
+      </div>
+      <div class="hint">Relay: GPIO46 — Pulse 1s</div>
+    </div>
   </section>
 
+  <footer class="footer">
+    <div>ACLAB • Door Controller</div>
+    <div class="small">Thiết bị nội bộ — kết nối qua WebSocket</div>
+  </footer>
 </main>
 
+<!-- Login modal (centered) -->
+<div id="loginModal" class="modal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-labelledby="loginTitle" aria-modal="true">
+    <button class="modal-close" id="closeLogin" aria-label="Đóng">&times;</button>
+    <h2 id="loginTitle">Đăng nhập để mở cửa</h2>
 
-  <script src="script.js?v=door1"></script>
+    <label class="field">
+      <input id="pwdInput" type="password" placeholder="Nhập mật khẩu" maxlength="64" autocomplete="current-password" />
+    </label>
+
+    <div class="modal-actions">
+      <button id="pwdSubmit" class="primary-btn wide">Mở cửa</button>
+      <button id="pwdCancel" class="ghost-btn">Hủy</button>
+    </div>
+
+    <div id="loginMsg" class="login-msg" role="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<script src="script.js?v=door1"></script>
 </body>
 </html>

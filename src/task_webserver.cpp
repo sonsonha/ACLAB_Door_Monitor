@@ -1,106 +1,132 @@
 #include "task_webserver.h"
-#include <ArduinoJson.h>
-#include <Preferences.h>
+#include <ESPAsyncWebServer.h>
+#include <LittleFS.h>
 
+// ====== Global objects ======
 AsyncWebServer server(80);
 AsyncWebSocket ws("/ws");
+
 bool webserver_isrunning = false;
+bool handler_registered = false;
 
+// ===== Forward from task_handler.cpp =====
+extern void handleWebSocketMessage(String message);
 
-// Gửi dữ liệu qua websocket tới tất cả client
-void Webserver_sendata(const String &data)
-{
-    if (ws.count() > 0)
-    {
-        ws.textAll(data);
-        Serial.println("Đã gửi dữ liệu qua WebSocket: " + data);
-    }
-    else
-    {
-        Serial.println("Không có client WebSocket nào đang kết nối!");
-    }
-}
-
-void onEvent(AsyncWebSocket *serverPtr, AsyncWebSocketClient *client, AwsEventType type, void *arg, uint8_t *data, size_t len)
+// ===== WebSocket event handler =====
+static void onWsEvent(AsyncWebSocket * server,
+                      AsyncWebSocketClient * client,
+                      AwsEventType type,
+                      void * arg,
+                      uint8_t * data,
+                      size_t len)
 {
     switch (type)
     {
-        case WS_EVT_CONNECT:
-            Serial.printf("WebSocket client #%u connected from %s\n", client->id(), client->remoteIP().toString().c_str());
-            break;
-        case WS_EVT_DISCONNECT:
-            Serial.printf("WebSocket client #%u disconnected\n", client->id());
-            break;
-        case WS_EVT_DATA:
+    case WS_EVT_CONNECT:
+        Serial.printf("[WS] Client #%u connected\n", client->id());
+        break;
+
+    case WS_EVT_DISCONNECT:
+        Serial.printf("[WS] Client #%u disconnected\n", client->id());
+        break;
+
+    case WS_EVT_DATA:
         {
-            AwsFrameInfo *info = (AwsFrameInfo *)arg;
-            if (info->opcode == WS_TEXT)
-            {
-                // build string safely
-                String message;
-                message.reserve(len + 1);
-                message = String((char *)data).substring(0, len);
-                // xử lý message (đảm bảo hàm handleWebSocketMessage có trong task_handler.h)
-                handleWebSocketMessage(message);
-            }
-            else if (info->opcode == WS_BINARY)
-            {
-                // nếu cần xử lý binary frames, thêm code ở đây
-                Serial.printf("Received binary frame, len=%d\n", (int)len);
-            }
-            break;
+            String msg;
+            for (size_t i = 0; i < len; i++) msg += (char)data[i];
+            handleWebSocketMessage(msg);
         }
-        case WS_EVT_PONG:
-            // optional
-            break;
-        case WS_EVT_ERROR:
-            Serial.println("WebSocket error event");
-            break;
+        break;
+
+    case WS_EVT_PONG:
+    case WS_EVT_ERROR:
+        break;
     }
 }
 
-void connectWSV()
+// ===== Register HTTP + WS Handlers (only once) =====
+static void register_handlers_once()
 {
-    if (webserver_isrunning) return;
+    if (handler_registered) return;
+    handler_registered = true;
 
-    // Lưu ý: LittleFS.begin() phải đã được gọi ở setup() trước
-    ws.onEvent(onEvent);
+    // LittleFS hosting
+    server.serveStatic("/", LittleFS, "/").setDefaultFile("index.html");
+
+    // Attach WebSocket
+    ws.onEvent(onWsEvent);
     server.addHandler(&ws);
 
-    server.on("/", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(LittleFS, "/index.html", "text/html"); });
-    server.on("/script.js", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(LittleFS, "/script.js", "application/javascript"); });
-    server.on("/styles.css", HTTP_GET, [](AsyncWebServerRequest *request)
-              { request->send(LittleFS, "/styles.css", "text/css"); });
+    Serial.println("[WebServer] Handlers registered.");
+}
 
-    // optional: fallback not found
-    server.onNotFound([](AsyncWebServerRequest *request) {
-        request->send(404, "text/plain", "Not found");
-    });
+// ===== Start server =====
+void Webserver_start()
+{
+    if (webserver_isrunning) return;   // already started
+
+    // Allow starting when in STA connected OR when running softAP
+    wifi_mode_t mode = WiFi.getMode();
+    bool isAPMode = (mode == WIFI_AP) || (mode == WIFI_AP_STA);
+
+    if (!(WiFi.status() == WL_CONNECTED || isAPMode))
+    {
+        Serial.println("[WebServer] Not starting: no STA connection and not in AP mode");
+        return;
+    }
+
+    if (!LittleFS.begin(true)) {
+        Serial.println("[LittleFS] Mount failed!");
+    }
+
+    register_handlers_once();
 
     server.begin();
-    ElegantOTA.begin(&server); // đăng ký OTA với server
     webserver_isrunning = true;
-    Serial.println("Webserver started");
+    Serial.println("[WebServer] Started.");
 }
 
+// ===== Stop server =====
 void Webserver_stop()
 {
-    Serial.println("Stopping webserver...");
-    ws.closeAll();
+    if (!webserver_isrunning) return;
+
     server.end();
+    ws.closeAll();
+
     webserver_isrunning = false;
+    Serial.println("[WebServer] Stopped.");
 }
 
+// ===== Reconnect logic =====
+// ===== Reconnect logic =====
 void Webserver_reconnect()
 {
-    // đảm bảo LittleFS đã khởi tạo trước khi connect
-    if (!webserver_isrunning)
+    // Start server if we're either STA-connected OR running as AP (AP or AP+STA)
+    wifi_mode_t mode = WiFi.getMode();
+    bool isAPMode = (mode == WIFI_AP) || (mode == WIFI_AP_STA);
+
+    if (WiFi.status() == WL_CONNECTED || isAPMode)
     {
-        connectWSV();
+        if (!webserver_isrunning)
+            Webserver_start();
     }
-    // **NOTES**: ElegantOTA.loop() nên được gọi định kỳ (ví dụ trong loop() hoặc task), 
-    // gọi ở đây chỉ khi reconnect thôi sẽ không đủ nếu bạn muốn OTA hoạt động luôn.
-    ElegantOTA.loop();
+    else
+    {
+        if (webserver_isrunning)
+            Webserver_stop();
+    }
+}
+
+// ===== WebSocket send =====
+void Webserver_sendata(const String &data)
+{
+    if (!webserver_isrunning) return;
+    ws.textAll(data);
+}
+
+// cleanup stale WS clients (call from loop or monitor task)
+void Webserver_cleanup()
+{
+    ws.cleanupClients();
 }

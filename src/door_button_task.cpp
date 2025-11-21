@@ -19,6 +19,7 @@ static constexpr int BUZZ_LEDC_CH = 0;
 static constexpr int BUZZ_FREQ_HZ = 2000;      // 2 kHz pleasant beep
 static constexpr int BUZZ_RES_BITS = 10;       // 10-bit (0..1023)
 
+static volatile bool pulse_request_pending = false;
 static volatile bool pulse_in_progress = false;
 
 static inline void door_set(bool on) {
@@ -40,6 +41,22 @@ void buzzer_beep(uint16_t ms) {
   ledcWriteTone(BUZZ_LEDC_CH, 0);
 }
 
+// static void pulseDoor() {
+//   if (pulse_in_progress) return;
+//   pulse_in_progress = true;
+
+//   // turn ON relay + beep feedback
+//   door_set(true);
+//   buzzer_beep(120);
+
+//   vTaskDelay(pdMS_TO_TICKS(PULSE_MS));
+
+//   // turn OFF relay
+//   door_set(false);
+
+//   pulse_in_progress = false;
+// }
+
 static void pulseDoor() {
   if (pulse_in_progress) return;
   pulse_in_progress = true;
@@ -56,11 +73,8 @@ static void pulseDoor() {
   pulse_in_progress = false;
 }
 
-void door_request_pulse() {
-  // Can be called from WebSocket thread safely (short critical section)
-  if (!pulse_in_progress) {
-    pulseDoor();
-  }
+void door_request_pulse() { 
+  pulse_request_pending = true;
 }
 
 void door_button_task(void *pvParameters) {
@@ -99,7 +113,7 @@ void door_button_task(void *pvParameters) {
       stable1 = r1;
       if (stable1 == LOW) {
         Serial.println("[Button] KEY1 pressed");
-        pulseDoor();
+        pulse_request_pending = true;
       }
     }
 
@@ -109,8 +123,14 @@ void door_button_task(void *pvParameters) {
       stable2 = r2;
       if (stable2 == LOW) {
         Serial.println("[Button] KEY2 pressed");
-        pulseDoor();
+        pulse_request_pending = true;
       }
+    }
+
+    if (pulse_request_pending && !pulse_in_progress) {
+      // reset flag trước khi thực thi để tránh double-read
+      pulse_request_pending = false;
+      pulseDoor(); // đây là gọi blocking nhưng ở trong task riêng => an toàn
     }
 
     vTaskDelay(pdMS_TO_TICKS(POLL_MS));

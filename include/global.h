@@ -6,6 +6,7 @@
 #include "freertos/task.h"
 #include "freertos/semphr.h"
 
+#define DOOR_PASSWORD "ACLAB2023"
 
 extern float glob_temperature;
 extern float glob_humidity;
@@ -18,4 +19,5 @@ extern String CORE_IOT_PORT;
 
 extern boolean isWifiConnected;
 extern SemaphoreHandle_t xBinarySemaphoreInternet;
+
 #endif

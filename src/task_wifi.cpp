@@ -2,9 +2,9 @@
 #include <WiFi.h>
 
 // Pick an AP subnet that won't clash with your home router.
-// If you insist on 192.168.1.1, replace 10 with 1 below.
-static const IPAddress AP_IP(192,168,1,1);
-static const IPAddress AP_GW(192,168,1,1);
+
+static const IPAddress AP_IP(192,168,10,1);
+static const IPAddress AP_GW(192,168,10,1);
 static const IPAddress AP_MASK(255,255,255,0);
 
 void startAP()
@@ -22,7 +22,7 @@ void startAP()
     Serial.print("AP SSID: ");
     Serial.println(SSID_AP);
     Serial.print("AP IP:   ");
-    Serial.println(WiFi.softAPIP());   // should print 192.168.10.1 (or your choice)
+    Serial.println(WiFi.softAPIP());
 }
 
 void startSTA()
